@@ -60,6 +60,7 @@ the test suites stay away from a live install.
 | Script | Runs on | Notes |
 |---|---|---|
 | `_policy.ps1` | loaded by the hooks | every tier, gear and interruption rule, as one function that reads and writes nothing |
+| `set-statusline.ps1` | `/opus-tuner:statusline` | adds or removes the status line entry in `settings.json`, as text, after a backup |
 | `route.ps1` | UserPromptSubmit | classify, escalate tier, pick gear. Escalate-only. |
 | `post-tool.ps1` | PostToolUse / PostToolUseFailure | counts failures, tracks edited files, writes state only when a signal changed (it runs on every tool call); notes one oversized result, at most `bigOutputWarnings` per session. Matcher covers `Read`, `Grep`, `Glob`, `WebFetch`, MCP tools, the edit tools, and `Bash` **and** `PowerShell` — on Windows the shell tool is `PowerShell`, and missing it latches the repair-loop signal. |
 | `pre-tool.ps1` | PreToolUse (Read) | guard mode only, and registered only with `-Enforce`; refuses unbounded reads at the ceiling |

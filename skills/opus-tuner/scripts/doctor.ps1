@@ -213,7 +213,8 @@ $hookCount = 0
 $installerHookCount = 0
 if ($settings) {
     foreach ($ev in $expected.Keys) {
-        if (@(Get-HookPaths $settings $ev).Count -gt 0) { $installerHookCount++ }
+        # Not @(...): the list comes back whole, so wrapping it always counts one.
+        if ((Get-HookPaths $settings $ev).Count -gt 0) { $installerHookCount++ }
     }
 }
 $hookCount = $installerHookCount

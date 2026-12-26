@@ -49,7 +49,7 @@ Check 'marketplace lists opus-tuner from this repository' ($entry -and [string]$
 # Only the skills meant for a hooked install: the plugin scans every folder in
 # skills/, so the hook-free claude-skill must live somewhere else.
 $pluginSkills = @(Get-ChildItem -LiteralPath (Join-Path $repo 'skills') -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md') } | ForEach-Object { $_.Name } | Sort-Object)
-$wantSkills = @('gear-low', 'gear-max', 'gear-medium', 'gear-xhigh', 'opus-tuner', 'profile', 'wrap')
+$wantSkills = @('gear-low', 'gear-max', 'gear-medium', 'gear-xhigh', 'opus-tuner', 'profile', 'statusline', 'wrap')
 Check 'plugin ships the hooked skill set' (($pluginSkills -join ',') -eq ($wantSkills -join ',')) ($pluginSkills -join ',')
 Check 'portable claude-skill sits outside skills/' (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path $repo 'portable') 'claude-skill') 'SKILL.md'))
 
@@ -269,6 +269,10 @@ if ($bash) {
     $r = Invoke-PluginHook 'UserPromptSubmit' @{ session_id = 'plug-clone'; cwd = $proj; hook_event_name = 'UserPromptSubmit'; prompt = 'refactor the auth module'; transcript_path = '' } -Root $clone
     Check 'its hooks run' ($r.text -match 'tier=deep') $r.text
 }
+[System.IO.File]::WriteAllText($settingsFile, '{"model":"opus"}', $script:Utf8)
+$r = Invoke-Doctor @('-Json')
+Check 'a settings.json without our hooks is not taken for the installer''s' ($r.code -eq 0 -and $r.text -notmatch 'installer hooks registered too') $r.text
+Remove-Item -LiteralPath $settingsFile -Force
 Check 'the README gives that folder in one command' ([System.IO.File]::ReadAllText((Join-Path $repo 'README.md')) -match 'git clone \S+ "\$HOME/\.claude/skills/opus-tuner-claude-skill"')
 $doctor = $cacheDoctor
 Remove-Item -LiteralPath (Split-Path -Parent $clone) -Recurse -Force
