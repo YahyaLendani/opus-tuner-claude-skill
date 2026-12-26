@@ -1,6 +1,6 @@
 # Gate plus core: design for 0.9.0
 
-Status: built on 2026-12-26, not released. Differences from the text below:
+Status: built, released in 0.9.0. Differences from the text below:
 
 - `coldPause` was left out. The docs give no reliable way to tell a person's prompt from
   a subagent report or a scheduled task, and refusing one of those would lose it.

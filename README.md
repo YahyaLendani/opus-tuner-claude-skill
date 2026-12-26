@@ -21,7 +21,7 @@ two profiles, and a measuring tool. No network calls, no API keys, no dependenci
 Whether it saves tokens on your work has not been measured yet: the comparison
 harness is in [`benchmarks/`](benchmarks/README.md), and its results are pending.
 
-> **Status:** 0.8.0. Windows PowerShell 5.1 and `pwsh` 7 are both supported; CI
+> **Status:** 0.9.0. Windows PowerShell 5.1 and `pwsh` 7 are both supported; CI
 > runs the full suite on Windows, Ubuntu and macOS. Claude Code is the only
 > requirement — the terminal, the VS Code panel and the Desktop app all load the
 > same hooks. Plain claude.ai and Desktop (no hooks) use the portable
@@ -29,14 +29,32 @@ harness is in [`benchmarks/`](benchmarks/README.md), and its results are pending
 
 ---
 
+## Quick start
+
+```sh
+git clone https://github.com/YahyaLendani/opus-tuner-claude-skill.git "$HOME/.claude/skills/opus-tuner-claude-skill"
+```
+
+Start a new Claude Code session, and it is running. The same command works in PowerShell
+and in a macOS or Linux terminal; there is no installer to run. macOS and Linux also need
+[PowerShell 7](https://aka.ms/powershell). To update:
+
+```sh
+git -C "$HOME/.claude/skills/opus-tuner-claude-skill" pull
+```
+
+Other ways to install, and what each one gives you, are [below](#install).
+
+---
+
 ## What's new
 
-- **Next release:** Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2 are priced. Gears
+- **0.9.0:** one `git clone` is the whole install. Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2 are priced. Gears
   start from the effort your session really has. Resuming a conversation whose prompt
   cache has expired says so before you pay for it, and the status line shows when the
   cache ends. In a plugin install, most tool events finish without starting PowerShell.
 - **0.8.0:** install it as a Claude Code plugin with two `/plugin` commands and nothing
-  to run by hand. See [install](#as-a-plugin-recommended). The installer still works,
+  to run by hand. See [install](#from-the-plugin-menu). The installer still works,
   and is the way to get the status line and the read guard.
 - **0.7.4:** the 0.7.3 fix now also holds when a `/clear` starts its new session as
   `startup`, as the Desktop app was seen doing. Nothing loads while a `/clear` with no
@@ -213,7 +231,25 @@ Windows PowerShell 5.1 is built in. macOS and Linux need **PowerShell 7
 (`pwsh`)**, because that is what Claude Code runs the hooks with. No admin
 rights, no modules.
 
-### As a plugin (recommended)
+### Clone it (recommended)
+
+```sh
+git clone https://github.com/YahyaLendani/opus-tuner-claude-skill.git "$HOME/.claude/skills/opus-tuner-claude-skill"
+```
+
+Claude Code loads a plugin it finds in its `skills` folder, straight from the clone, so
+nothing else has to run and `git pull` is the whole update. Start a new session after
+either one. Checked with Claude Code 2.1.358; if yours does not pick it up, update Claude
+Code or use one of the ways below. It is the same plugin as in the next section, with
+the same [differences from the installer](#from-the-plugin-menu).
+
+- To see that it loaded, run `claude plugin list`: it shows `opus-tuner@skills-dir`.
+- To remove it, delete the `opus-tuner-claude-skill` folder.
+- If you used the installer before, run `uninstall.ps1` from the clone once. Until then
+  the installer's hooks keep running and the new ones stand down.
+- If you set `CLAUDE_CONFIG_DIR`, clone into the `skills` folder there instead.
+
+### From the plugin menu
 
 In Claude Code, run:
 
@@ -312,8 +348,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Force -Enforce
 
 ### Upgrading
 
-A plugin install updates from `/plugin` (see [above](#as-a-plugin-recommended)).
-For the installer, from your clone, pull and re-run the installer with `-Force`, then restart Claude Code:
+A clone in the `skills` folder updates with `git pull`. A plugin installed from the menu
+updates from `/plugin` (see [above](#from-the-plugin-menu)). For the installer, from your clone, pull and re-run the installer with `-Force`, then restart Claude Code:
 
 ```powershell
 # Windows
@@ -496,7 +532,8 @@ only finds a baseline named `baseline-*.csv` in `state/tuner/`; for any other fi
 
 ## Uninstall
 
-A plugin install: `/plugin uninstall opus-tuner`. For the installer:
+If you cloned into the `skills` folder, delete that folder. If you
+installed from the plugin menu: `/plugin uninstall opus-tuner`. For the installer:
 
 ```powershell
 # Windows, from the clone
