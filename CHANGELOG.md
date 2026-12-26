@@ -9,6 +9,8 @@ All notable changes are recorded here. This project follows
 
 ### Added
 
+- One `git clone` into Claude Code's `skills` folder is a complete install, and `git pull`
+  updates it. Claude Code loads the plugin from there; the README now leads with it.
 - Prices for Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2. Their requests were counted
   as unknown and left out of the cost.
 - Resuming a conversation whose prompt cache has expired says so, with its size and

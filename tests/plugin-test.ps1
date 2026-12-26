@@ -254,6 +254,26 @@ if ($bash) {
     Check 'doctor -Replay runs every plugin hook' ($r.code -eq 0 -and $r.text -match 'replay SessionStart re-seeds the brief') $r.text
 }
 
+# The README's one-command install: a clone inside Claude Code's skills folder.
+Write-Section 'a clone in the skills folder'
+$clone = Join-Path (Join-Path $script:ClaudeDir 'skills') 'opus-tuner-claude-skill'
+New-Item -ItemType Directory -Force -Path (Split-Path -Parent $clone) | Out-Null
+Copy-Item -LiteralPath $plugCopy -Destination $clone -Recurse -Force
+$cacheDoctor = $doctor
+$doctor = Join-Path (Join-Path (Join-Path (Join-Path $clone 'skills') 'opus-tuner') 'scripts') 'doctor.ps1'
+$r = Invoke-Doctor @('-Json')
+$doc = $null
+try { $doc = $r.text | ConvertFrom-Json } catch { }
+Check 'doctor finds it healthy and hooked' ($doc -and $doc.ok -and -not $doc.advisory) $r.text
+if ($bash) {
+    $r = Invoke-PluginHook 'UserPromptSubmit' @{ session_id = 'plug-clone'; cwd = $proj; hook_event_name = 'UserPromptSubmit'; prompt = 'refactor the auth module'; transcript_path = '' } -Root $clone
+    Check 'its hooks run' ($r.text -match 'tier=deep') $r.text
+}
+Check 'the README gives that folder in one command' ([System.IO.File]::ReadAllText((Join-Path $repo 'README.md')) -match 'git clone \S+ "\$HOME/\.claude/skills/opus-tuner-claude-skill"')
+$doctor = $cacheDoctor
+Remove-Item -LiteralPath (Split-Path -Parent $clone) -Recurse -Force
+
+Write-Section 'the installer beside the plugin'
 Copy-Item -LiteralPath (Join-Path $instDir 'settings.json') -Destination $settingsFile -Force
 $r = Invoke-Doctor @('-Json')
 $doc = $null
