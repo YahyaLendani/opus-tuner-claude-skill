@@ -77,6 +77,10 @@ jobs:
         shell: powershell
         run: ./tests/state-test.ps1 -Interpreter powershell
 
+      - name: Policy test
+        shell: powershell
+        run: ./tests/policy-test.ps1 -Interpreter powershell
+
       - name: Modes test
         shell: powershell
         run: ./tests/modes-test.ps1 -Interpreter powershell
@@ -127,6 +131,10 @@ jobs:
       - name: State test under pwsh
         shell: pwsh
         run: ./tests/state-test.ps1 -Interpreter pwsh
+
+      - name: Policy test under pwsh
+        shell: pwsh
+        run: ./tests/policy-test.ps1 -Interpreter pwsh
 
       - name: Modes test under pwsh
         shell: pwsh
@@ -197,6 +205,10 @@ jobs:
       - name: State test
         shell: pwsh
         run: ./tests/state-test.ps1 -Interpreter pwsh
+
+      - name: Policy test
+        shell: pwsh
+        run: ./tests/policy-test.ps1 -Interpreter pwsh
 
       - name: Modes test
         shell: pwsh
