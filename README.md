@@ -31,6 +31,10 @@ harness is in [`benchmarks/`](benchmarks/README.md), and its results are pending
 
 ## What's new
 
+- **Next release:** Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2 are priced. Gears
+  start from the effort your session really has. Resuming a conversation whose prompt
+  cache has expired says so before you pay for it, and the status line shows when the
+  cache ends. In a plugin install, most tool events finish without starting PowerShell.
 - **0.8.0:** install it as a Claude Code plugin with two `/plugin` commands and nothing
   to run by hand. See [install](#as-a-plugin-recommended). The installer still works,
   and is the way to get the status line and the read guard.
@@ -98,7 +102,7 @@ The bar turns yellow at 70% and red at 90%.
 | **Tiered ceilings** | 150k routine, 250k deep. Deep is for refactors, hard debugging, architecture. Escalate-only: a session stays on deep until a compaction or a new session. |
 | **Modes** | `monitor` shows numbers, `assist` (the default) also routes and advises, `guard` also fires the interruptions you turn on. By default nothing interrupts a session. |
 | **Grace band** | Between the routine ceiling and +25k the tier steps up to deep instead of showing a ceiling note on a task that is nearly finished. |
-| **Effort gears** | `low` / `medium` / `xhigh` / `max` as one-turn skills. Default is `high` and needs no skill. The router only asks for a gear on a clear signal, since it costs one extra request. |
+| **Effort gears** | `low` / `medium` / `xhigh` / `max` as one-turn skills. A turn without one runs at the session's own effort. The router only asks for a gear on a clear signal, and only when it changes that effort, since it costs one extra request. |
 | **Session handoffs** | `/wrap` prepares a handoff from this session's own transcript, omits raw command arguments, masks credentials, and checks the required sections before suggesting `/clear`. Each session keeps its own file, so concurrent sessions cannot overwrite each other's. After `/clear`, the next start in that project loads it, and only one start can take it. If several sessions in a project clear at once, even one with no handoff, none is loaded and the handoffs are listed. A fresh session starts without the history and has to rebuild whatever the handoff leaves out. |
 | **Optional one-time prompts** | In guard mode, `hardWrap` asks once at the ceiling for a handoff if work remains, and `blockManualCompact` asks once before a manual `/compact`. These are prompts, not limits: see [what can interrupt a session](docs/configuration.md#what-can-interrupt-a-session). Auto-compaction is never blocked. |
 | **Decision log** | One CSV row per decision (not per prompt), so what the gears and compactions did is answerable a week later. |
@@ -360,6 +364,12 @@ powershell -NoProfile -File tests\handoff-test.ps1
 
 # overlapping hooks and damaged state cannot reverse a tier or repeat an interruption
 powershell -NoProfile -File tests\state-test.ps1
+
+# the decision rules against a recording of 0.8.0, effort levels and the expired cache
+powershell -NoProfile -File tests\policy-test.ps1
+
+# the check that lets tool events finish without PowerShell (plugin installs)
+powershell -NoProfile -File tests\gate-test.ps1
 
 # monitor, assist and guard: what each mode can block, and what an upgrade keeps
 powershell -NoProfile -File tests\modes-test.ps1

@@ -93,7 +93,8 @@ model. That is also better for the main thread: tool output stays out of it.
 `effort:` frontmatter applies to that turn only.
 
 **Consequence.** Effort is predictable across sessions and can still be lowered
-for one mechanical turn without persisting.
+for one mechanical turn without persisting. A new model starts at its own default until a
+level is saved for it, which `doctor.ps1` points out.
 
 ## 8. Hooks fail open
 
@@ -258,3 +259,20 @@ stays off by default in the meantime, since it interrupts people and has no evid
 **Consequence.** Routing stays on in assist mode for now because it is existing behaviour,
 not because it has been shown to help. **That question is still open:** see
 [benchmarks/README.md](../benchmarks/README.md).
+
+## 19. One decision function, and a check before PowerShell
+
+**Context.** The prompt and stop hooks each carried their own copy of the grace and
+ceiling rules, and every tool call started PowerShell, mostly to find there was nothing
+to record. In a replay of one session that was 182 of 231 tool events.
+
+**Decision.** Put the rules in one function without side effects, and let `run.sh` finish
+events that need nothing. The check may only skip what the script would have ignored; any
+doubt starts PowerShell. Do not write handoffs in the background for an idle session:
+Claude Code has its own idle compaction.
+
+**Consequence.** Rules can be tested without a session. The gate repeats a little of what
+`post-tool.ps1` knows, so a change to one needs a look at the other, and the gate test
+fails if they disagree. A first prompt after a long break in an open session gets no
+warning: a hook could only refuse it, and it cannot tell a person's prompt from a
+subagent report or a scheduled task, which would be lost.

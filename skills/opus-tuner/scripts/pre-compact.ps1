@@ -13,6 +13,7 @@
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '_common.ps1')
+. (Join-Path $PSScriptRoot '_policy.ps1')
 
 try {
     $cfg = Get-TunerConfig
@@ -20,55 +21,22 @@ try {
 
     $in = Get-HookInput
     $sid = [string]$in['session_id']
-    $trigger = [string]$in['trigger']
-    if ($trigger -ne 'manual') { $trigger = 'auto' }
-
+    $facts = @{
+        event  = 'compact'
+        ctx    = [int64](Get-ContextInfo -TranscriptPath ([string]$in['transcript_path'])).ctx
+        manual = ([string]$in['trigger'] -eq 'manual')
+    }
     $state = Read-State $sid
-    $tier = [string]$state['tier']
-    if ($tier -ne 'deep') { $tier = 'routine' }
-    $gear = [string]$state['gear']
-    $ceiling = Get-Ceiling $cfg $tier
-    $ctx = [int64](Get-ContextInfo -TranscriptPath ([string]$in['transcript_path'])).ctx
+    foreach ($k in @('tier', 'gear', 'nudged')) { $facts[$k] = $state[$k] }
 
-    # One row per event, and only one. A refused /compact is not a compaction:
-    # logging both would make stats.ps1 count refusals as the thing it measures.
-    $blockManual = Test-Interruption $cfg 'blockManualCompact'
+    # Only a refusal has a flag to save. Everything else is one log row, which must not
+    # depend on getting the state lock.
+    $d = Get-TunerDecision -Facts $facts -Config $cfg
+    if ($d.reason) { $d = Invoke-TunerDecision $sid $facts $cfg }
+    elseif ($d.rows.Count) { Write-Decision $cfg $sid $facts['ctx'] $d.rows[0][0] $d.rows[0][1] $d.rows[0][2] }
 
-    # One shot per session, like the hard wrap. A second /compact means the user
-    # heard the reason and still wants it; refusing again would be a trap.
-    $result = @{ block = $false }
-    if ($trigger -eq 'manual' -and $blockManual) {
-        $saved = Update-State $sid {
-            param($s)
-            if (-not [bool]$s['nudged']['compact']) {
-                $s['nudged']['compact'] = $true
-                $result['block'] = $true
-            }
-        }
-        # Not saved means the flag is not on disk: blocking now could repeat.
-        if (-not $saved) { $result['block'] = $false }
-    }
-
-    if (-not $result['block']) {
-        Write-Decision $cfg $sid $ctx $tier $gear "compact-$trigger"
-        exit 0
-    }
-
-    Write-Decision $cfg $sid $ctx $tier $gear 'compact-blocked'
-
-    $where = if ($ctx -gt 0) {
-        if ($ctx -lt $ceiling) {
-            "Context is at $(Format-Tokens $ctx), below the $tier ceiling ($(Format-Tokens $ceiling))."
-        } else {
-            "Context is at $(Format-Tokens $ctx), at the $tier ceiling."
-        }
-    } else { '' }
-
-    Write-HookJson @{
-        decision = 'block'
-        reason   = ("One-time prompt from the opus-tuner blockManualCompact setting. $where " +
-                    "If the user would rather continue in a fresh session, invoke /wrap to prepare and verify a handoff, then ask them to run /clear. " +
-                    "Otherwise run /compact again: it will not be blocked again this session.")
-    }
+    # Not saved means the flag is not on disk: blocking now could repeat.
+    if (-not $d) { Write-Decision $cfg $sid $facts['ctx'] $facts['tier'] $facts['gear'] 'compact-manual' }
+    elseif ($d.reason) { Write-HookJson @{ decision = 'block'; reason = $d.reason } }
 } catch { }
 exit 0

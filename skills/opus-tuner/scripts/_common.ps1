@@ -87,6 +87,7 @@ function Get-TunerConfig {
         deepTokens            = 250000
         graceTokens           = 25000
         nudgeAt               = 0.7
+        coldMinTokens         = 100000
         maxTurnsPerSession    = 2
         minCtxForDownshift    = 100000
         downshiftRequiresBulk = $true
@@ -243,6 +244,13 @@ function Get-HookInput {
     } catch { return @{} }
 }
 
+# The effort this session runs at, or '' when Claude Code did not say.
+function Get-SessionEffort {
+    $e = [string]$script:ObservedEffort
+    if (-not $e) { $e = [string]$env:CLAUDE_EFFORT }
+    return ($e -replace '[^A-Za-z0-9_-]', '').ToLowerInvariant()
+}
+
 function Write-HookJson {
     param($Object)
     $json = $Object | ConvertTo-Json -Depth 8 -Compress
@@ -269,6 +277,31 @@ function Get-StatePath {
 $script:ControlKeys = @('tier', 'gear', 'maxUses', 'nudged', 'recovered', 'updated')
 $script:DiagKeys = @('files', 'fails', 'bigWarned', 'lowFailed')
 $script:NudgeFlags = @('soft', 'ceiling', 'escalated', 'hardWrap', 'compact', 'routeCeiling')
+
+# What hooks/run.sh needs to finish a tool event without starting PowerShell: how many
+# bytes a payload needs before its result could earn a note (0: no note, any size), and
+# whether a failure is waiting to be cleared. A missing size file means never skip.
+# Tokens are characters / 4, rounded, hence the 2; bytes are never fewer than characters.
+function Save-GateSize {
+    param($Config)
+    $limit = [int]$Config['bigOutputTokens']
+    $want = if ($limit -gt 0) { [string][Math]::Max(1, 4 * $limit - 2) } else { '0' }
+    $path = Join-Path $script:TunerState 'gate.size'
+    try {
+        $stale = -not [System.IO.File]::Exists($path) -or [System.IO.File]::ReadAllText($path).Trim() -cne $want -or
+            ([System.IO.File]::Exists($script:TunerConfig) -and [System.IO.File]::GetLastWriteTimeUtc($script:TunerConfig) -ge [System.IO.File]::GetLastWriteTimeUtc($path))
+        if ($stale) { [void](Write-AtomicText $path "$want`n") }
+    } catch { }
+}
+
+function Set-PendingFailure {
+    param([string]$SessionId, [bool]$Pending)
+    $path = [System.IO.Path]::ChangeExtension((Get-StatePath $SessionId), 'pending')
+    try {
+        if (-not $Pending) { [System.IO.File]::Delete($path) }
+        elseif (-not [System.IO.File]::Exists($path)) { [System.IO.File]::WriteAllText($path, '') }
+    } catch { }
+}
 
 function Get-DiagPath {
     param([string]$SessionId)
@@ -531,6 +564,7 @@ function Reset-State {
     if ($diagLock) {
         try {
             if ([System.IO.File]::Exists($diag)) { [System.IO.File]::Delete($diag) }
+            Set-PendingFailure $SessionId $false
         } catch { } finally { $diagLock.Dispose() }
     }
     return $true
@@ -1041,7 +1075,7 @@ function Remove-OldTunerFiles {
             $days = ($now - $f.LastWriteTime).TotalDays
             $old = switch -Regex ($f.Name) {
                 '\.tmp$'               { $days -gt 1; break }
-                '\.(lock|diag\.json)$' { $days -gt 30; break }
+                '\.(lock|pending|diag\.json)$' { $days -gt 30; break }
                 default                { $false }
             }
             if ($old) { try { Remove-Item -LiteralPath $f.FullName -Force } catch { } }
@@ -1093,9 +1127,7 @@ function Write-Decision {
         }
         $id = $SessionId
         if ($id.Length -gt 8) { $id = $id.Substring(0, 8) }
-        $effort = [string]$script:ObservedEffort
-        if (-not $effort) { $effort = [string]$env:CLAUDE_EFFORT }
-        $effort = $effort -replace '[^A-Za-z0-9_-]', ''
+        $effort = Get-SessionEffort
         $line = '{0},{1},{2},{3},{4},{5},{6}' -f (Get-Date).ToString('o'), $id, $Ctx, $Tier, $Gear, $Action, $effort
         # One append, header included, instead of Test-Path plus two Add-Content
         # calls: this runs inside a blocking hook, and Add-Content costs ~17 ms a

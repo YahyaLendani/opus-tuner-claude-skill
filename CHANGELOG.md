@@ -5,6 +5,26 @@ All notable changes are recorded here. This project follows
 
 ## [Unreleased]
 
+### Added
+
+- Prices for Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2. Their requests were counted
+  as unknown and left out of the cost.
+- Resuming a conversation whose prompt cache has expired says so, with its size and
+  Claude Code's own estimate, before the first request rebuilds it. The status line shows
+  when the cache ends. Both start at `coldMinTokens` (100000).
+- `doctor.ps1` notes when effort levels are saved but none is for the model your newest
+  conversation used. Opus 5.6 does not take over the level saved for Opus 5.5.
+
+### Changed
+
+- Gears start from the effort the session reports. A session already at `xhigh` is no
+  longer asked for `gear-xhigh`, and one at `low` is not asked for `gear-low`.
+- `gear-low` asks for one short sentence before acting instead of forbidding a plan.
+- In a plugin install, tool events with nothing to record finish in `run.sh` without
+  starting PowerShell. The hook is asynchronous, so answers are not faster.
+- Every tier, gear and interruption rule is in one function, `_policy.ps1`. 118 cases
+  recorded from 0.8.0 give the same results.
+
 ## [0.8.0] - 2026-11-14
 
 ### Added
