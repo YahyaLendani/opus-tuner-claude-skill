@@ -37,7 +37,7 @@ try {
 
     $tool = [string]$in['tool_name']
     $evt = [string]$in['hook_event_name']
-    $result = @{ warning = '' }
+    $result = @{ warning = ''; fails = 0 }
 
     # Diagnostics only: this hook runs async, so it can finish after a hook that
     # started later. Here that costs a counter at worst, never a tier or a flag.
@@ -74,6 +74,8 @@ try {
             }
         }
 
+        $result['fails'] = [int]$state['fails']
+
         # Tool output is what grows the context between two of the model's
         # decisions, and every later request re-reads it. When one result is large,
         # say so once, right next to it, while the habit can still change: this hook
@@ -97,6 +99,10 @@ try {
             }
         }
     }
+
+    # Only after the counter itself is on disk, so the gate never hides an uncleared one.
+    if ($saved) { Set-PendingFailure $sid ($result['fails'] -gt 0) }
+    Save-GateSize $cfg
 
     if ($saved -and $result['warning']) {
         Write-HookJson @{ hookSpecificOutput = @{ hookEventName = 'PostToolUse'; additionalContext = $result['warning'] } }

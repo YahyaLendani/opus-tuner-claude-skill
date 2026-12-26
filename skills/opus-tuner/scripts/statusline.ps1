@@ -55,6 +55,20 @@ try {
     # a forgotten creative switch is visible in a code session.
     if ([string]$cfg['profile'] -ne 'dev') { [void]$parts.Add("$yel$($cfg['profile'])$rst") }
 
+    # How long the prompt cache has left. After that the next request writes the whole
+    # context again. Claude Code re-runs the status line when the time comes.
+    $pc = $in['prompt_cache']
+    if ($pc -is [System.Collections.IDictionary] -and $pc['expires_at'] -and $ctx -ge [int64]$cfg['coldMinTokens']) {
+        $epoch = New-Object System.DateTime(1970, 1, 1, 0, 0, 0, [System.DateTimeKind]::Utc)
+        $left = [double]$pc['expires_at'] - ([DateTime]::UtcNow - $epoch).TotalSeconds
+        if ($left -le 0) {
+            [void]$parts.Add("${yel}cache expired$rst")
+        } else {
+            $at = $epoch.AddSeconds([double]$pc['expires_at']).ToLocalTime().ToString('HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)
+            [void]$parts.Add("${dim}cache to $at$rst")
+        }
+    }
+
     if ($in['rate_limits'] -is [System.Collections.IDictionary]) {
         $rl = $in['rate_limits']
         if ($rl['five_hour'] -is [System.Collections.IDictionary] -and $null -ne $rl['five_hour']['used_percentage']) {

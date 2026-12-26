@@ -14,6 +14,8 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '_testlib.ps1')
 $script:Interpreter = Get-TestInterpreter $Interpreter
 $null = New-TestSandbox 'policy'
+# Running the tests from inside Claude Code would otherwise lend them its effort.
+$env:CLAUDE_EFFORT = ''
 $fixture = Join-Path (Join-Path (Join-Path $PSScriptRoot 'fixtures') 'policy') 'hooks-0.8.0.json'
 
 Write-Host "policy tests  (interpreter: $($script:Interpreter))" -ForegroundColor Cyan
@@ -151,5 +153,82 @@ for ($i = 0; $i -lt $got.Count; $i++) {
     $diff = @(foreach ($k in @('name', 'code', 'out', 'state', 'rows', 'lowFailed')) { if ([string]$w.$k -cne [string]$g[$k]) { "$k was [$($w.$k)] now [$($g[$k])]" } })
     Check $g['name'] ($diff.Count -eq 0) ($diff -join '; ')
 }
+
+# ---------- the core on its own ----------
+. (Join-Path $script:ScriptDir '_common.ps1')
+. (Join-Path $script:ScriptDir '_policy.ps1')
+Set-TestConfig '{}'
+$cfg = Get-TunerConfig
+
+Write-Section 'gears start from the effort the session has'
+$low = @{ event = 'prompt'; ctx = 120000; prompt = 'rename all the variables in the codebase' }
+$hard = @{ event = 'prompt'; ctx = 80000; prompt = 'fix the race condition' }
+$stuck = @{ event = 'prompt'; ctx = 80000; prompt = 'fix the race condition'; fails = 2 }
+foreach ($t in @(
+    @('low', '', 'xhigh', 'max'), @('medium', 'low', 'xhigh', 'max'), @('high', 'low', 'xhigh', 'max'),
+    @('xhigh', 'low', '', 'max'), @('max', 'low', '', ''), @('', 'low', 'xhigh', 'max'), @('ultra', 'low', 'xhigh', 'max')
+)) {
+    $n = if ($t[0]) { $t[0] } else { 'unreported' }
+    $got = @(foreach ($f in @($low, $hard, $stuck)) { $x = $f.Clone(); $x['effort'] = $t[0]; [string](Get-TunerDecision -Facts $x -Config $cfg).gear })
+    Check "at $n effort" (($got -join ',') -ceq "$($t[1]),$($t[2]),$($t[3])") ($got -join ',')
+}
+$x = $stuck.Clone(); $x['effort'] = 'max'
+$d = Get-TunerDecision -Facts $x -Config $cfg
+Check 'no gear change spends no limit, and the tier still rises' ($null -eq $d.maxUses -and $d.tier -eq 'deep' -and $d.context -notmatch 'gear=') $d.context
+$r = Invoke-Case @{ hook = 'route'; ctx = 80000; in = @{ prompt = 'fix the race condition' }; state = @{}; diag = @{}; config = '{}' } 9001 'xhigh'
+Check 'the route hook passes the reported effort on' ($r.out -match 'tier=deep' -and $r.out -notmatch 'gear=') $r.out
+
+Write-Section 'the core changes nothing it is given'
+$n = @{ soft = $false }
+$x = @{ event = 'stop'; ctx = 160000; tier = 'routine'; nudged = $n }
+$null = Get-TunerDecision -Facts $x -Config $cfg
+Check 'facts are left as they were' ($x['tier'] -eq 'routine' -and $n.Count -eq 1 -and -not $n['soft'])
+
+Write-Section 'resuming after the prompt cache expired'
+function Invoke-Resume {
+    param([hashtable]$Extra, [string]$Config = '{}', [string]$Sid = 'resume01')
+    Set-TestConfig $Config
+    $p = @{ session_id = $Sid; cwd = $proj; hook_event_name = 'SessionStart'; source = 'resume'; transcript_path = (New-TestTranscript -Project $proj -Sid $Sid -Ctx 119998) }
+    foreach ($k in $Extra.Keys) { $p[$k] = $Extra[$k] }
+    $r = Invoke-Hook 'session-start.ps1' $p
+    $j = $null
+    if ($r.text) { $j = $r.text | ConvertFrom-Json }
+    return @{ text = $r.text; msg = [string]$j.systemMessage; context = [bool]($j -and $j.PSObject.Properties['hookSpecificOutput']) }
+}
+$cold = @{ context_tokens = 210000; prompt_cache_likely_expired = $true; estimated_cache_write_usd = 1.6789 }
+$r = Invoke-Resume $cold
+Check 'says the cache expired, the size and the estimate' ($r.msg -match 'resuming at 210k' -and $r.msg -match 'has expired' -and $r.msg -match '\$1\.68') $r.text
+Check 'does not suggest /wrap, which would pay for the rebuild' ($r.msg -notmatch '/wrap' -and $r.msg -match '/clear') $r.msg
+Check 'costs no context' (-not $r.context) $r.text
+$r = Invoke-Resume $cold '{"mode":"monitor"}'
+Check 'monitor mode states it without advice' ($r.msg -match 'has expired' -and $r.msg -notmatch '/clear') $r.msg
+$r = Invoke-Resume @{ context_tokens = 90000; prompt_cache_likely_expired = $true }
+Check 'a small conversation is not worth a note' (-not $r.msg) $r.msg
+$r = Invoke-Resume @{ prompt_cache_likely_expired = $true }
+Check 'without a reported size or estimate the transcript is used' ($r.msg -match 'resuming at 120k' -and $r.msg -notmatch '\$') $r.msg
+$r = Invoke-Resume @{ context_tokens = 160000; prompt_cache_likely_expired = $false }
+Check 'a warm cache keeps the old note' ($r.msg -match 'resuming at 160k: the next request re-reads it' -and $r.msg -match '/wrap') $r.msg
+$h = Get-HandoffFile 'resume02'
+New-Item -ItemType Directory -Force -Path (Split-Path -Parent $h) | Out-Null
+[System.IO.File]::WriteAllText($h, "---`nsession_id: resume02`nproject: $proj`nstatus: ready`n---`n# Handoff`n", $script:Utf8)
+$r = Invoke-Resume $cold '{}' 'resume02'
+Check 'a verified handoff is pointed out' ($r.msg -match 'verified handoff: /clear') $r.msg
+
+Write-Section 'cache time on the status line'
+$now = [int64]([DateTime]::UtcNow - (New-Object System.DateTime(1970, 1, 1, 0, 0, 0, [System.DateTimeKind]::Utc))).TotalSeconds
+Set-TestConfig '{}'
+function Get-Line { param($Cache, [int]$Ctx = 150000)
+    $p = @{ session_id = 'line01'; context_window = @{ total_input_tokens = $Ctx } }
+    if ($Cache) { $p['prompt_cache'] = $Cache }
+    return (Invoke-Hook 'statusline.ps1' $p).text
+}
+$t = Get-Line @{ warm = $true; ttl = '1h'; expires_at = $now + 1800 }
+Check 'a warm cache shows when it ends' ($t -match 'cache to \d\d:\d\d') $t
+$t = Get-Line @{ warm = $false; ttl = '1h'; expires_at = $now - 60 }
+Check 'an expired one says so' ($t -match 'cache expired') $t
+$t = Get-Line $null
+Check 'nothing is shown when Claude Code sends no cache data' ($t -and $t -notmatch 'cache') $t
+$t = Get-Line @{ warm = $true; expires_at = $now + 1800 } 40000
+Check 'nor for a small conversation' ($t -and $t -notmatch 'cache') $t
 
 Complete-TestRun 'policy tests'

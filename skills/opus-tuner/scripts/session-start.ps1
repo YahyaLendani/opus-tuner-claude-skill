@@ -10,6 +10,7 @@
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '_common.ps1')
+. (Join-Path $PSScriptRoot '_policy.ps1')
 
 try {
     $cfg = Get-TunerConfig
@@ -33,6 +34,8 @@ try {
     } elseif ($source -ne 'resume' -and $source -ne 'fork') {
         $null = Reset-State $sid
     }
+
+    Save-GateSize $cfg
 
     $msgs = New-Object System.Collections.ArrayList
 
@@ -64,15 +67,24 @@ try {
         if ($tuned) { [void]$msgs.Add($tuned) }
     }
 
-    # Resuming re-reads the whole context on the next request. Saying how large it
-    # is costs no model tokens.
+    # Say what resuming a large conversation means before the first request pays for
+    # it. Claude Code 2.1.251 and later report the size and whether the prompt cache has
+    # expired; the transcript gives the size on older versions. Costs no model tokens.
     if ($source -eq 'resume' -or $source -eq 'fork') {
         $info = Get-ContextInfo -TranscriptPath ([string]$in['transcript_path'])
-        $ceiling = Get-Ceiling $cfg 'routine'
-        if ($info.found -and $info.ctx -ge $ceiling) {
-            $advice = if ($monitor) { '' } else { ' If that work is finished, /wrap then /clear starts a fresh session.' }
-            [void]$msgs.Add("resuming at $(Format-Tokens $info.ctx): the next request re-reads it.$advice")
+        $size = [int64]$info.ctx
+        if ($in['context_tokens']) { $size = [int64]$in['context_tokens'] }
+        $ready = $false
+        if (-not [string]::IsNullOrWhiteSpace($sid)) {
+            $h = Read-Handoff (Get-HandoffPath $sid)
+            $ready = ($h -and $h['status'] -eq 'ready' -and $h['session_id'] -ceq $sid -and (Get-HandoffAgeHours $h['path']) -le 24)
         }
+        $d = Get-TunerDecision -Config $cfg -Facts @{
+            event = 'resume'; ctx = $size; handoffReady = $ready
+            cacheExpired = ($in['prompt_cache_likely_expired'] -eq $true)
+            cacheWriteUsd = [double]$in['estimated_cache_write_usd']
+        }
+        if ($d.message) { [void]$msgs.Add($d.message) }
     }
 
     # A resumed session is alive again, so its handoff is no longer up for grabs.
