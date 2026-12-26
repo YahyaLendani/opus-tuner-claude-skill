@@ -18,6 +18,7 @@ If `CLAUDE_CONFIG_DIR` is set, the file is read from `$CLAUDE_CONFIG_DIR` instea
   "deepTokens": 250000,
   "graceTokens": 25000,
   "nudgeAt": 0.7,
+  "coldMinTokens": 100000,
   "maxTurnsPerSession": 2,
   "minCtxForDownshift": 100000,
   "downshiftRequiresBulk": true,
@@ -300,26 +301,44 @@ when to use them. The gears and `/wrap` are safe candidates because the hook and
 `CLAUDE.md` name them explicitly, but the bundle leaves the choice to you and
 does not modify this key during install.
 
+## An expired prompt cache
+
+Each request normally reads the conversation from Claude Code's prompt cache. The cache
+lasts an hour on a subscription within its included usage, and five minutes on an API key
+or beyond that usage. The first request after it expires writes the whole conversation
+again, at 25 to 40 times the read price on Opus 5.6.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `coldMinTokens` | 100000 | The conversation size from which the notes below appear |
+
+- **Resuming:** a note gives the size and, when Claude Code reports it, the estimated
+  price. It does not suggest `/wrap`, because running it is the request that pays.
+- **Status line:** `cache to 14:30` while the cache is warm, then `cache expired`. Only
+  with the installer's status line, and only when Claude Code sends the data.
+
+Claude Code can also compact a long conversation you leave idle. That is its own feature,
+with its own `idleCompaction` setting.
+
 ## Model and effort
 
 Model choice is not a tuner setting; it belongs in `settings.json`:
 
 ```json
 "model": "opus",
-"modelSettings": { "claude-opus-5-5": { "effortLevel": "high" } }
+"modelSettings": { "claude-opus-5-6": { "effortLevel": "high" } }
 ```
 
-The per-model form is the one Opus 5.5 reads. A top-level `effortLevel` applies to
-older models and to subagents without a saved level. See
-[the technical reference](../skills/opus-tuner/README.md#model-and-effort-verified-against-the-21312-settings-schema).
+Levels are saved per model. A top-level `effortLevel` in your user settings is ignored
+for Opus 5.5 and newer, and those start at `medium` when nothing is saved for them, so a
+new model does not inherit the level you chose for the last one. Anthropic suggests
+starting Opus 5.6 at `medium` and testing from there, because a level does not mean the
+same amount of thinking as on 5.5. Opus 5.6 needs Claude Code 2.1.354 or later. See
+[the technical reference](../skills/opus-tuner/README.md#model-and-effort).
 
-`doctor.ps1` validates the `effortLevel` of every entry under `modelSettings`, not
-just `claude-opus-5-5`, so a new model name cannot turn the check into a silent
-no-op. When you switch models, retarget the key:
-
-```json
-"modelSettings": { "claude-opus-6": { "effortLevel": "high" } }
-```
+`doctor.ps1` validates the `effortLevel` of every entry under `modelSettings`, whatever
+the model is called. It also adds a note when levels are saved but none is for the model
+your newest conversation used.
 
 `low`, `medium`, `high` and `xhigh` are the persisted values. `max` is a one-turn
 routing choice; written to `settings.json` it is reported as invalid.

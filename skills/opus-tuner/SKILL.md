@@ -51,14 +51,15 @@ pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/ctx.ps1"
 
 ## Gears
 
-Session default is **high** and needs no skill. A gear costs one extra request, so
-the router only asks for one on a clear signal.
+Without a gear, a turn runs at the session's own effort. A gear costs one extra
+request, so the router only asks for one on a clear signal, and only when it differs
+from the effort the session has.
 
 | Gear | When |
 |---|---|
 | `gear-low` | mechanical, bulk, and context already large |
 | `gear-medium` | light edits, docs |
-| *(high)* | default |
+| *(none)* | everything else |
 | `gear-xhigh` | hard reasoning, or a failed attempt |
 | `gear-max` | a wrong answer would cost a full turn; capped per session |
 

@@ -10,7 +10,6 @@
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '_common.ps1')
-. (Join-Path $PSScriptRoot '_policy.ps1')
 
 try {
     $cfg = Get-TunerConfig
@@ -71,6 +70,8 @@ try {
     # it. Claude Code 2.1.251 and later report the size and whether the prompt cache has
     # expired; the transcript gives the size on older versions. Costs no model tokens.
     if ($source -eq 'resume' -or $source -eq 'fork') {
+        # Loaded here because no other kind of start decides anything.
+        . (Join-Path $PSScriptRoot '_policy.ps1')
         $info = Get-ContextInfo -TranscriptPath ([string]$in['transcript_path'])
         $size = [int64]$info.ctx
         if ($in['context_tokens']) { $size = [int64]$in['context_tokens'] }

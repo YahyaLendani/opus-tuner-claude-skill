@@ -1,6 +1,13 @@
 # Gate plus core: design for 0.9.0
 
-Status: proposed, waiting for approval. Nothing here is built.
+Status: built on 2026-12-26, not released. Differences from the text below:
+
+- `coldPause` was left out. The docs give no reliable way to tell a person's prompt from
+  a subagent report or a scheduled task, and refusing one of those would lose it.
+- The doctor reports a missing effort level but does not check idle compaction, whose
+  conditions could not be confirmed word for word.
+- The work is one branch of separate commits, not one pull request per step.
+- Windows has not been timed.
 
 ## Intent
 

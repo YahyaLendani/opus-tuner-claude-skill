@@ -317,6 +317,15 @@ if ($settings) {
             Add-Check 'model effort levels valid' $false ("invalid: " + ($invalid -join ', '))
         } elseif ($valid.Count -gt 0) {
             Add-Check 'model effort levels valid' $true ($valid -join ', ')
+            # Levels are saved per model, so a new model silently starts at its own
+            # default. Look at the model the newest conversation used.
+            $newest = Get-ChildItem -LiteralPath (Join-Path $script:TunerRoot 'projects') -Recurse -Filter '*.jsonl' -File -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            $used = if ($newest) { ([string](Get-ContextInfo -TranscriptPath $newest.FullName).model) -replace '\[1m\]$', '' } else { '' }
+            $saved = @($settings.modelSettings.PSObject.Properties | Where-Object { $_.Value.effortLevel } | ForEach-Object { $_.Name -replace '\[1m\]$', '' })
+            if ($used -and $saved -notcontains $used) {
+                Add-Note 'effort level' "none is saved for $used, the last model used, so it runs at that model's default. Saved: $($saved -join ', ')."
+            }
         }
     }
 }

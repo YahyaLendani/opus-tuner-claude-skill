@@ -59,6 +59,7 @@ the test suites stay away from a live install.
 
 | Script | Runs on | Notes |
 |---|---|---|
+| `_policy.ps1` | loaded by the hooks | every tier, gear and interruption rule, as one function that reads and writes nothing |
 | `route.ps1` | UserPromptSubmit | classify, escalate tier, pick gear. Escalate-only. |
 | `post-tool.ps1` | PostToolUse / PostToolUseFailure | counts failures, tracks edited files, writes state only when a signal changed (it runs on every tool call); notes one oversized result, at most `bigOutputWarnings` per session. Matcher covers `Read`, `Grep`, `Glob`, `WebFetch`, MCP tools, the edit tools, and `Bash` **and** `PowerShell` — on Windows the shell tool is `PowerShell`, and missing it latches the repair-loop signal. |
 | `pre-tool.ps1` | PreToolUse (Read) | guard mode only, and registered only with `-Enforce`; refuses unbounded reads at the ceiling |
@@ -131,37 +132,35 @@ pwsh -NoProfile -File "$HOME/.claude/skills/opus-tuner/scripts/stats.ps1" -Days 
 Rows at small context mean a threshold is too low. `hard-wrap` rows count the Stop
 prompts that fired in guard mode.
 
-## Model and effort (verified against the 2.1.312 settings schema)
+## Model and effort
 
-The session model is `"model": "opus"`, which resolves to **Opus 5.5** on the
-Anthropic API. Its effort level is set per model, because that is the only form
-Opus 5.5 reads:
+The session model is `"model": "opus"`, which resolves to **Opus 5.6** on the
+Anthropic API with Claude Code 2.1.354 or later. Its effort level is saved per model:
 
 ```json
-"modelSettings": { "claude-opus-5-5": { "effortLevel": "high" } }
+"modelSettings": { "claude-opus-5-6": { "effortLevel": "high" } }
 ```
 
-The top-level `"effortLevel"` is deliberately *not* the mechanism for Opus 5.5:
-the docs state that a top-level `effortLevel` "doesn't count for Opus 5.5", which
-starts at `medium` unless a per-model level is saved. Within one settings file the
-per-model level wins, so Opus runs at `high` and the top-level value only applies
-to older models and to subagent models that have no saved level of their own.
-`claude-opus-5-5` is the canonical name Claude Code sends, confirmed from
-transcripts.
+A top-level `"effortLevel"` in user settings is ignored for Opus 5.5 and newer, which
+start at `medium` unless a level is saved for that exact model. A level saved for
+`claude-opus-5-5` is not one for `claude-opus-5-6`. `claude-opus-5-6` is the name Claude
+Code writes in transcripts.
+
+The router reads the effort Claude Code reports to every hook. It asks for `gear-low`
+only above `low`, `gear-xhigh` only below `xhigh`, and `gear-max` only below `max`. With
+no effort reported it assumes `high`. In the decision log, a `gear` of `high` means no
+gear was asked for; `effective_effort` is what the session ran at.
 
 A gear's `effort:` frontmatter applies to **that turn only**; later turns fall
-back to the resolved session level. `gear-max` uses `effort: max`, which Opus 5.5
+back to the resolved session level. `gear-max` uses `effort: max`, which Opus 5.6
 supports even though `max` is not a valid *persisted* `effortLevel` value.
 
 ### When a new model ships
 
 The model name is data, not code: `doctor.ps1` validates the `effortLevel` of
 **every** entry under `modelSettings`, whatever the model is called, so a new
-model does not silently turn the check off. Retarget the key when you switch:
-
-```json
-"modelSettings": { "claude-opus-6": { "effortLevel": "high" } }
-```
+model does not silently turn the check off. It also notes when no level is saved for the
+model your newest conversation used.
 
 Persisted values are `low`, `medium`, `high` and `xhigh`. `max` is a routing
 choice for one turn, not something to write into settings; the doctor fails on it

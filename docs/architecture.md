@@ -62,6 +62,32 @@ every response defeats the point of the tool. `PreCompact` discards
 `systemMessage` entirely, which is why compaction is reported through the decision
 log instead.
 
+## One decision function
+
+`_policy.ps1` holds every tier, gear and interruption rule in `Get-TunerDecision`. It
+takes facts and the config and returns a decision: state changes, a note for Claude, a
+message for the user, a refusal, log rows. It reads no file or clock and writes nothing.
+`route`, `stop`, `pre-compact`, `pre-tool` and the resume note in `session-start` gather
+the facts, and save and print the result. `Invoke-TunerDecision` runs it inside
+`Update-State`, so overlapping hooks cannot both see a flag unset.
+
+`tests/policy-test.ps1` replays 118 cases through the hooks and compares them with a
+recording of 0.8.0.
+
+## The gate in run.sh
+
+A plugin install starts its hooks through `hooks/run.sh`. For a tool event it first
+checks whether `post-tool.ps1` could have anything to do: the event is a success, the
+payload is too small to earn a note, and the tool edits nothing. A shell command also
+needs no failure waiting to be cleared (`<session_id>.pending`). If all of that holds it
+exits without starting PowerShell. `gate.size` in the state directory carries the size
+limit; the hooks write it, and while it is missing or older than the settings nothing is
+skipped. `tests/gate-test.ps1` gives every skipped event to the real script too, which
+must do nothing with it.
+
+The tool hook is asynchronous, so this saves background work and does not make Claude
+answer sooner. The installer's hooks start PowerShell directly and have no gate.
+
 ## Context measurement
 
 `Get-ContextInfo` finds the **last** main-thread assistant record in the transcript

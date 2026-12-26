@@ -44,9 +44,11 @@ if (Test-Path -LiteralPath $bundled) {
     $shipped = [System.IO.File]::ReadAllText($bundled) | ConvertFrom-Json
     Check 'it has a schema and a version' ($shipped.schema -eq 1 -and [string]$shipped.version) ([string]$shipped.version)
     Check 'it names its source' ([string]$shipped.source -match 'pricing') ([string]$shipped.source)
-    foreach ($m in @('claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-1')) {
+    foreach ($m in @('claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-fable-5-2', 'claude-mythos-5-2', 'claude-opus-5-5')) {
         Check "it prices $m" ($null -ne $shipped.models.$m)
     }
+    $o = $shipped.models.'claude-opus-5-6'
+    Check 'Opus 5.6 has the published rates' ("$($o.input) $($o.output) $($o.cacheRead) $($o.cacheWrite5m) $($o.cacheWrite1h)" -eq "4 20 $(0.2) 5 8")
     foreach ($e in $shipped.models.PSObject.Properties) {
         $whole = ($null -ne $e.Value.input -and $null -ne $e.Value.output -and $null -ne $e.Value.cacheRead -and $null -ne $e.Value.cacheWrite5m -and $null -ne $e.Value.cacheWrite1h)
         Check "$($e.Name) has all five rates" $whole

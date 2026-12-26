@@ -191,6 +191,20 @@ try {
     Check 'doctor validates effort for a model it has never heard of' ($LASTEXITCODE -eq 1 -and $futureOut -match 'model effort levels valid' -and $futureOut -match 'claude-opus-6=extreme') $futureOut
     [System.IO.File]::WriteAllText($settingsFile, $rawSettings, (New-Object System.Text.UTF8Encoding($false)))
 
+    # A level saved for one model says nothing about the next one.
+    $future.modelSettings = [pscustomobject]@{ 'claude-opus-5-5' = [pscustomobject]@{ effortLevel = 'high' } }
+    [System.IO.File]::WriteAllText($settingsFile, ($future | ConvertTo-Json -Depth 20), (New-Object System.Text.UTF8Encoding($false)))
+    $projDir = Join-Path (Join-Path $sandbox 'projects') 'p'
+    New-Item -ItemType Directory -Force -Path $projDir | Out-Null
+    foreach ($m in @('claude-opus-5-6', 'claude-opus-5-5')) {
+        [System.IO.File]::WriteAllText((Join-Path $projDir 's.jsonl'), ('{"type":"assistant","message":{"model":"' + $m + '","usage":{"input_tokens":5,"output_tokens":1}}}' + "`n"))
+        $noteOut = (& $Interpreter @ExePrefix -File $doctor 2>&1) -join "`n"
+        $noted = ($noteOut -match 'none is saved for claude-opus-5-6')
+        Check "doctor on a saved 5.5 level with $m in use" ($LASTEXITCODE -eq 0 -and $noted -eq ($m -eq 'claude-opus-5-6')) $noteOut
+    }
+    Remove-Item -LiteralPath (Join-Path $sandbox 'projects') -Recurse -Force
+    [System.IO.File]::WriteAllText($settingsFile, $rawSettings, (New-Object System.Text.UTF8Encoding($false)))
+
     $badCfg = Join-Path $sandbox 'tuner.config.json'
     [System.IO.File]::WriteAllText($badCfg, '{ "routineTokens": 150000,', (New-Object System.Text.UTF8Encoding($false)))
     $docOut = (& $Interpreter @ExePrefix -File $doctor 2>&1) -join "`n"
