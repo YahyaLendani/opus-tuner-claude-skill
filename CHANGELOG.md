@@ -5,6 +5,19 @@ All notable changes are recorded here. This project follows
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-26
+
+### Added
+
+- `/opus-tuner:statusline` turns the status line on for a clone or a plugin install, which
+  cannot bring one along; `off` removes it. It edits only that entry in `settings.json`,
+  backs the file up first, and does not replace a status line of your own unless you ask.
+
+### Fixed
+
+- In a plugin install, `doctor.ps1` said the installer's hooks were registered too for
+  anyone who had a `settings.json`.
+
 ## [0.9.0] - 2026-12-26
 
 ### Added
@@ -491,6 +504,7 @@ First public release.
   measured slower on the development machine; see the latency section.
 - Hooks fail open: any error exits 0 and lets Claude Code continue.
 
+[0.9.1]: https://github.com/YahyaLendani/opus-tuner-claude-skill/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/YahyaLendani/opus-tuner-claude-skill/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/YahyaLendani/opus-tuner-claude-skill/compare/v0.7.4...v0.8.0
 [0.7.4]: https://github.com/YahyaLendani/opus-tuner-claude-skill/compare/v0.7.3...v0.7.4

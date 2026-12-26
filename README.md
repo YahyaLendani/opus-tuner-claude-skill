@@ -21,7 +21,7 @@ two profiles, and a measuring tool. No network calls, no API keys, no dependenci
 Whether it saves tokens on your work has not been measured yet: the comparison
 harness is in [`benchmarks/`](benchmarks/README.md), and its results are pending.
 
-> **Status:** 0.9.0. Windows PowerShell 5.1 and `pwsh` 7 are both supported; CI
+> **Status:** 0.9.1. Windows PowerShell 5.1 and `pwsh` 7 are both supported; CI
 > runs the full suite on Windows, Ubuntu and macOS. Claude Code is the only
 > requirement — the terminal, the VS Code panel and the Desktop app all load the
 > same hooks. Plain claude.ai and Desktop (no hooks) use the portable
@@ -43,19 +43,21 @@ and in a macOS or Linux terminal; there is no installer to run. macOS and Linux 
 git -C "$HOME/.claude/skills/opus-tuner-claude-skill" pull
 ```
 
-Other ways to install, and what each one gives you, are [below](#install).
+For the status line, type `/opus-tuner:statusline` in Claude Code once. Other ways to
+install, and what each one gives you, are [below](#install).
 
 ---
 
 ## What's new
 
+- **0.9.1:** `/opus-tuner:statusline` adds the status line to a clone or plugin install.
 - **0.9.0:** one `git clone` is the whole install. Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2 are priced. Gears
   start from the effort your session really has. Resuming a conversation whose prompt
   cache has expired says so before you pay for it, and the status line shows when the
   cache ends. In a plugin install, most tool events finish without starting PowerShell.
 - **0.8.0:** install it as a Claude Code plugin with two `/plugin` commands and nothing
   to run by hand. See [install](#from-the-plugin-menu). The installer still works,
-  and is the way to get the status line and the read guard.
+  and is the way to get the read guard.
 - **0.7.4:** the 0.7.3 fix now also holds when a `/clear` starts its new session as
   `startup`, as the Desktop app was seen doing. Nothing loads while a `/clear` with no
   handoff is pending, and the handoff is listed.
@@ -244,7 +246,10 @@ Code or use one of the ways below. It is the same plugin as in the next section,
 the same [differences from the installer](#from-the-plugin-menu).
 
 - To see that it loaded, run `claude plugin list`: it shows `opus-tuner@skills-dir`.
-- To remove it, delete the `opus-tuner-claude-skill` folder.
+- For the status line, type `/opus-tuner:statusline`. It adds one entry to your
+  `settings.json`, after a backup, and leaves a status line of your own alone.
+- To remove it, type `/opus-tuner:statusline off` if you turned that on, then delete the
+  `opus-tuner-claude-skill` folder.
 - If you used the installer before, run `uninstall.ps1` from the clone once. Until then
   the installer's hooks keep running and the new ones stand down.
 - If you set `CLAUDE_CONFIG_DIR`, clone into the `skills` folder there instead.
@@ -278,8 +283,9 @@ How the plugin differs from the installer below:
 - The token-discipline rules are added at each session start instead of being written
   to `CLAUDE.md`, which a plugin cannot change. They are skipped when `CLAUDE.md`
   already has the installer's block.
-- No status line and no `PreToolUse` read guard, because a plugin cannot set a status
-  line. Use the installer if you want either.
+- No `PreToolUse` read guard; use the installer if you want it. The status line is
+  opt-in: type `/opus-tuner:statusline`. After updating a plugin that came from the
+  `/plugin` menu, type it again, because each version gets its own folder there.
 - Config and state are the same files: `~/.claude/tuner.config.json` and
   `~/.claude/state/tuner/`.
 - If the installer's hooks are also registered, the plugin's copies stand down, so no
@@ -407,6 +413,9 @@ powershell -NoProfile -File tests\policy-test.ps1
 # the check that lets tool events finish without PowerShell (plugin installs)
 powershell -NoProfile -File tests\gate-test.ps1
 
+# turning the status line on and off without touching any other setting
+powershell -NoProfile -File tests\statusline-test.ps1
+
 # monitor, assist and guard: what each mode can block, and what an upgrade keeps
 powershell -NoProfile -File tests\modes-test.ps1
 
@@ -532,7 +541,8 @@ only finds a baseline named `baseline-*.csv` in `state/tuner/`; for any other fi
 
 ## Uninstall
 
-If you cloned into the `skills` folder, delete that folder. If you
+If you cloned into the `skills` folder, type `/opus-tuner:statusline off` if you turned
+the status line on, then delete that folder. If you
 installed from the plugin menu: `/plugin uninstall opus-tuner`. For the installer:
 
 ```powershell

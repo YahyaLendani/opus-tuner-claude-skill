@@ -315,7 +315,7 @@ again, at 25 to 40 times the read price on Opus 5.6.
 - **Resuming:** a note gives the size and, when Claude Code reports it, the estimated
   price. It does not suggest `/wrap`, because running it is the request that pays.
 - **Status line:** `cache to 14:30` while the cache is warm, then `cache expired`. Only
-  with the installer's status line, and only when Claude Code sends the data.
+  when the status line is on, and only when Claude Code sends the data.
 
 Claude Code can also compact a long conversation you leave idle. That is its own feature,
 with its own `idleCompaction` setting.

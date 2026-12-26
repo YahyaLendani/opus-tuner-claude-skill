@@ -85,6 +85,10 @@ jobs:
         shell: powershell
         run: ./tests/gate-test.ps1 -Interpreter powershell
 
+      - name: Status line test
+        shell: powershell
+        run: ./tests/statusline-test.ps1 -Interpreter powershell
+
       - name: Modes test
         shell: powershell
         run: ./tests/modes-test.ps1 -Interpreter powershell
@@ -143,6 +147,10 @@ jobs:
       - name: Gate test under pwsh
         shell: pwsh
         run: ./tests/gate-test.ps1 -Interpreter pwsh
+
+      - name: Status line test under pwsh
+        shell: pwsh
+        run: ./tests/statusline-test.ps1 -Interpreter pwsh
 
       - name: Modes test under pwsh
         shell: pwsh
@@ -221,6 +229,10 @@ jobs:
       - name: Gate test
         shell: pwsh
         run: ./tests/gate-test.ps1 -Interpreter pwsh
+
+      - name: Status line test
+        shell: pwsh
+        run: ./tests/statusline-test.ps1 -Interpreter pwsh
 
       - name: Modes test
         shell: pwsh
