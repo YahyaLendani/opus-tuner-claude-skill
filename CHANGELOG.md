@@ -5,6 +5,8 @@ All notable changes are recorded here. This project follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-26
+
 ### Added
 
 - Prices for Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2. Their requests were counted
@@ -487,6 +489,7 @@ First public release.
   measured slower on the development machine; see the latency section.
 - Hooks fail open: any error exits 0 and lets Claude Code continue.
 
+[0.9.0]: https://github.com/YahyaLendani/opus-tuner-claude-skill/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/YahyaLendani/opus-tuner-claude-skill/compare/v0.7.4...v0.8.0
 [0.7.4]: https://github.com/YahyaLendani/opus-tuner-claude-skill/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/YahyaLendani/opus-tuner-claude-skill/compare/v0.7.2...v0.7.3

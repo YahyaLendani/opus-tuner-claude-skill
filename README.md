@@ -21,7 +21,7 @@ two profiles, and a measuring tool. No network calls, no API keys, no dependenci
 Whether it saves tokens on your work has not been measured yet: the comparison
 harness is in [`benchmarks/`](benchmarks/README.md), and its results are pending.
 
-> **Status:** 0.8.0. Windows PowerShell 5.1 and `pwsh` 7 are both supported; CI
+> **Status:** 0.9.0. Windows PowerShell 5.1 and `pwsh` 7 are both supported; CI
 > runs the full suite on Windows, Ubuntu and macOS. Claude Code is the only
 > requirement — the terminal, the VS Code panel and the Desktop app all load the
 > same hooks. Plain claude.ai and Desktop (no hooks) use the portable
@@ -31,7 +31,7 @@ harness is in [`benchmarks/`](benchmarks/README.md), and its results are pending
 
 ## What's new
 
-- **Next release:** Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2 are priced. Gears
+- **0.9.0:** Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2 are priced. Gears
   start from the effort your session really has. Resuming a conversation whose prompt
   cache has expired says so before you pay for it, and the status line shows when the
   cache ends. In a plugin install, most tool events finish without starting PowerShell.
