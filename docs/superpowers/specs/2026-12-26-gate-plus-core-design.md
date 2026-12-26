@@ -47,7 +47,7 @@ From a replay of one real session (246 requests, mostly Opus 5.5), on Linux:
 | Tool events the prototype could finish without PowerShell | 182 of 231 (79%) |
 | Events it skipped that the shipped hook would have acted on | 0 |
 | Time for the bash check | 1.9 ms median |
-| Two rebuilds of an expired cache | about $6 of about $30, API-equivalent |
+| Two rebuilds of an expired cache | about a fifth of the session's API-equivalent cost |
 
 This is one session, and the second rebuild also followed a model change. Windows was
 not measured. The tool hook is asynchronous, so skipping it saves background work and
